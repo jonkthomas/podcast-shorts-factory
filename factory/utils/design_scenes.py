@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 
 from ..config import ROOT, cfg
+from . import ugc
 
 CACHE = ROOT / "assets" / "design_cache"
 _UA = {"User-Agent": "PodcastShortsFactory/1.0"}
@@ -52,9 +53,14 @@ def _brand_suffix() -> str:
 
 
 def _design_still(brief: str, dest: Path, timeout: int = 90) -> Path | None:
-    """Phase 1 — generate + sanity-check the branded still (the cheap mock-up)."""
+    """Phase 1 — generate + sanity-check the branded still (the cheap mock-up).
+    Tries the tryinfer gateway (frontier image models) first when configured;
+    falls back to free Pollinations on any failure."""
     if dest.exists() and dest.stat().st_size > 20_000:
         return dest                                   # cache hit
+    if ugc.available():
+        if ugc.gen_image(f"{brief}. {_brand_suffix()}", dest):
+            return dest
     prompt = urllib.parse.quote(f"{brief}. {_brand_suffix()}")
     seed = int(hashlib.sha1(brief.encode()).hexdigest()[:6], 16)  # reproducible
     url = f"{_API}{prompt}?width=1080&height=1246&nologo=true&seed={seed}"

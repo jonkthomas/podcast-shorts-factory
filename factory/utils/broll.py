@@ -21,6 +21,7 @@ import urllib.request
 from pathlib import Path
 
 from ..config import ROOT, cfg
+from . import ugc
 
 CACHE = ROOT / "assets" / "broll_cache"
 _UA = {"User-Agent": "PodcastShortsFactory/1.0"}
@@ -49,6 +50,15 @@ def _download(img_url: str, dest: Path, timeout: int) -> Path | None:
         return None
     dest.write_bytes(data)
     return dest
+
+
+def _from_ugc(query: str, dest: Path, timeout: int) -> Path | None:
+    """Generated b-roll via the tryinfer gateway — contextually exact by
+    construction (rendered from the planner's own suggestion), so the CC0
+    title-relevance problem disappears entirely."""
+    prompt = (f"{query}, photorealistic b-roll photograph, cinematic natural "
+              f"light, shallow depth of field, no text, no watermark")
+    return ugc.gen_image(prompt, dest, timeout=max(timeout, 120))
 
 
 def _from_pexels(query: str, dest: Path, timeout: int) -> Path | None:
@@ -154,8 +164,11 @@ def fetch(query: str, timeout: int = 20) -> Path | None:
     cached = CACHE / (hashlib.md5(query.lower().encode()).hexdigest()[:16] + ".jpg")
     if cached.exists() and cached.stat().st_size > 0:
         return cached
+    providers = (((_from_ugc,) if ugc.available() else ())
+                 + ((_from_pexels,) if api_key() else ())
+                 + (_from_openverse,))
     for q in _variants(query):
-        for provider in ((_from_pexels,) if api_key() else ()) + (_from_openverse,):
+        for provider in providers:
             try:
                 if provider(q, cached, timeout):
                     return cached
