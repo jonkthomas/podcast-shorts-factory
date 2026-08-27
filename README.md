@@ -55,9 +55,13 @@ so there are no files to edit by hand.
 
 **Then run it:**
 
+**Windows PowerShell:**
+
 ```powershell
 .\factory auto "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
+
+**macOS/Linux:**
 
 ```bash
 ./factory.sh auto "https://www.youtube.com/watch?v=VIDEO_ID"
